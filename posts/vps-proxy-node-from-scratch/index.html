@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="zh-cn" dir="auto" data-theme="auto">
+
+<head><meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<meta name="robots" content="index, follow">
+<title>如何从零开始用vps搭建代理节点（自存） | wujiangbian 的博客</title>
+<meta name="keywords" content="">
+<meta name="description" content="这篇记录我在一台日本东京的 VPS 上从零搭建代理节点的全过程：先装 VLESS &#43; REALITY，再加 Hysteria2，最后给 Clash Meta 配上国内直连分流。中间踩了几个很典型的坑，一并写出来，照着做可以少走弯路。">
+<meta name="author" content="wujiangbian">
+<link rel="canonical" href="https://wujiangbian.github.io/posts/vps-proxy-node-from-scratch/">
+<link crossorigin="anonymous" href="/assets/css/stylesheet.f0959fb23df46190b68960ddf2c1cc234952fd7743d40e0dec383d1526a1b143.css" integrity="sha256-8JWfsj30YZC2iWDd8sHMI0lS/XdD1A4N7Dg9FSahsUM=" rel="preload stylesheet" as="style">
+<link rel="icon" href="https://wujiangbian.github.io/avatar.jpg">
+<link rel="icon" type="image/png" sizes="16x16" href="https://wujiangbian.github.io/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="https://wujiangbian.github.io/favicon-32x32.png">
+<link rel="apple-touch-icon" href="https://wujiangbian.github.io/apple-touch-icon.png">
+<link rel="mask-icon" href="https://wujiangbian.github.io/safari-pinned-tab.svg">
+<meta name="theme-color" content="#2e2e33">
+<meta name="msapplication-TileColor" content="#2e2e33">
+<link rel="alternate" hreflang="zh-cn" href="https://wujiangbian.github.io/posts/vps-proxy-node-from-scratch/">
+<noscript>
+    <style>
+        #theme-toggle,
+        .top-link {
+            display: none;
+        }
+
+    </style>
+    <style>
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --theme: rgb(29, 30, 32);
+                --entry: rgb(46, 46, 51);
+                --primary: rgb(218, 218, 219);
+                --secondary: rgb(155, 156, 157);
+                --tertiary: rgb(65, 66, 68);
+                --content: rgb(196, 196, 197);
+                --code-block-bg: rgb(46, 46, 51);
+                --code-bg: rgb(55, 56, 62);
+                --border: rgb(51, 51, 51);
+                color-scheme: dark;
+            }
+
+            .list {
+                background: var(--theme);
+            }
+
+            .toc {
+                background: var(--entry);
+            }
+        }
+
+    </style>
+</noscript>
+<script>
+    if (localStorage.getItem("pref-theme") === "dark") {
+        document.querySelector("html").dataset.theme = 'dark';
+    } else if (localStorage.getItem("pref-theme") === "light") {
+       document.querySelector("html").dataset.theme = 'light';
+    } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.querySelector("html").dataset.theme = 'dark';
+    } else {
+        document.querySelector("html").dataset.theme = 'light';
+    }
+
+</script><meta property="og:url" content="https://wujiangbian.github.io/posts/vps-proxy-node-from-scratch/">
+  <meta property="og:site_name" content="wujiangbian 的博客">
+  <meta property="og:title" content="如何从零开始用vps搭建代理节点（自存）">
+  <meta property="og:description" content="这篇记录我在一台日本东京的 VPS 上从零搭建代理节点的全过程：先装 VLESS &#43; REALITY，再加 Hysteria2，最后给 Clash Meta 配上国内直连分流。中间踩了几个很典型的坑，一并写出来，照着做可以少走弯路。">
+  <meta property="og:locale" content="zh_cn">
+  <meta property="og:type" content="article">
+    <meta property="article:section" content="posts">
+    <meta property="article:published_time" content="2026-12-17T14:46:00+08:00">
+    <meta property="article:modified_time" content="2026-12-17T14:46:00+08:00">
+      <meta property="og:image" content="https://wujiangbian.github.io/avatar.jpg">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://wujiangbian.github.io/avatar.jpg">
+  <meta name="twitter:title" content="如何从零开始用vps搭建代理节点（自存）">
+  <meta name="twitter:description" content="这篇记录我在一台日本东京的 VPS 上从零搭建代理节点的全过程：先装 VLESS &#43; REALITY，再加 Hysteria2，最后给 Clash Meta 配上国内直连分流。中间踩了几个很典型的坑，一并写出来，照着做可以少走弯路。">
+
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position":  1 ,
+      "name": "Posts",
+      "item": "https://wujiangbian.github.io/posts/"
+    }, 
+    {
+      "@type": "ListItem",
+      "position":  2 ,
+      "name": "如何从零开始用vps搭建代理节点（自存）",
+      "item": "https://wujiangbian.github.io/posts/vps-proxy-node-from-scratch/"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "如何从零开始用vps搭建代理节点（自存）",
+  "name": "如何从零开始用vps搭建代理节点（自存）",
+  "description": "这篇记录我在一台日本东京的 VPS 上从零搭建代理节点的全过程：先装 VLESS + REALITY，再加 Hysteria2，最后给 Clash Meta 配上国内直连分流。中间踩了几个很典型的坑，一并写出来，照着做可以少走弯路。\n",
+  "keywords": [
+    
+  ],
+  "articleBody": "这篇记录我在一台日本东京的 VPS 上从零搭建代理节点的全过程：先装 VLESS + REALITY，再加 Hysteria2，最后给 Clash Meta 配上国内直连分流。中间踩了几个很典型的坑，一并写出来，照着做可以少走弯路。\n最终效果：手机 Clash Meta 里有两个节点，Reality 走 TCP 443，HY2 走 UDP 443；国内网站直连，国外网站走节点。两个协议互为备份，TCP 被运营商临时拦截时切 HY2，UDP 被限速时切 Reality。\n文中所有 IP、UUID、密码都是占位符，实际值只存在服务器上。\n一、准备工作 需要一台有公网 IP 的 VPS，我这台配置很低：Debian 12、1 核、约 470MiB 内存、10G 硬盘。内存小，所以全程不用 Docker，原生安装加 systemd 管理服务。\n最好用你的本地终端 SSH 登录：\nssh -p 你的SSH端口 root@你的服务器IP 登录后第一件事改 root 密码，这样方便后续操作：\npasswd 然后检查现有环境，确认机器是干净的、443 端口没被占用。如果已经了解自己的服务器配置，只敲这四条短命令就够了：\ncat /etc/os-release free -h ss -tlnp ss -ulnp | grep 443 如果不清楚自己的服务器配置，可以把下面整段复制粘贴执行，它只读取系统、资源、网络、端口、服务和已有程序信息，不会修改服务器：\n{ echo \"===== 系统 =====\" grep -E '^(PRETTY_NAME|VERSION_ID)=' /etc/os-release uname -m uname -r uptime echo echo \"===== CPU / 内存 / 磁盘 =====\" nproc grep -m1 \"model name\" /proc/cpuinfo free -h df -hT / echo echo \"===== 网络 =====\" ip -brief address ip route echo echo \"===== 监听端口 =====\" ss -tulnp echo echo \"===== 正在运行的服务 =====\" systemctl --type=service --state=running --no-legend --no-pager | awk '{print $1}' echo echo \"===== Docker =====\" if command -v docker \u003e/dev/null 2\u003e\u00261; then docker --version docker ps -a else echo \"Docker 未安装\" fi echo echo \"===== 已有代理或 Web 程序 =====\" for cmd in xray sing-box v2ray trojan-go hysteria hysteria2 ss-server nginx caddy haproxy; do if command -v \"$cmd\" \u003e/dev/null 2\u003e\u00261; then echo \"$cmd: $(command -v \"$cmd\")\" fi done ps aux | grep -E '[x]ray|[s]ing-box|[v]2ray|[t]rojan|[h]ysteria|[s]s-server' || true ls -ld /etc/xray /usr/local/etc/xray /etc/sing-box /etc/v2ray 2\u003e/dev/null || true echo echo \"===== 防火墙状态 =====\" if command -v ufw \u003e/dev/null 2\u003e\u00261; then ufw status verbose else echo \"UFW 未安装\" fi systemctl is-active nftables 2\u003e/dev/null || true systemctl is-active firewalld 2\u003e/dev/null || true } 看输出主要确认四件事：系统版本和架构、内存够不够、443 的 TCP/UDP 有没有被占用、有没有已经装好的代理程序（有的话优先接续，不要覆盖重装）。\n二、安装 Xray（VLESS + REALITY） 协议选 VLESS + REALITY + Vision。Reality 不需要自己的域名和证书，它借用一个真实网站的 TLS 握手做伪装，流量看起来像正常访问那个网站。\n坑一：Xray 新版和 Clash Meta 不兼容 安装前先确认客户端和服务端版本是否兼容。我用的是 Clash Meta（Mihomo 内核），查 Mihomo 文档得知：Xray v26.7.11 之后故意改了 Reality 握手，Mihomo 明确不兼容这个版本之后的 Xray，装最新版会一直握手失败。所以直接用官方安装脚本装兼容的 v26.3.27，不要装最新版：\nbash -c \"$(curl -L https://github.com/XTLS/Xray-install/raw/main/install-release.sh)\" @ install --version v26.3.27 --force xray version 装完用 xray version 确认版本号对。之后这个版本不要自动升级，升级了 Clash Meta 就连不上。\n生成服务端配置 写一个脚本生成 UUID、X25519 密钥对和 short-id，并写出服务端配置。凭据只保存在服务器的 /root/reality-node.txt，权限 600：\ncat \u003e /root/setup_xray.py \u003c\u003c'PY' import json, secrets, subprocess, uuid uid = str(uuid.uuid4()) out = subprocess.check_output([\"xray\", \"x25519\"], text=True) priv = [l.split(\":\", 1)[1].strip() for l in out.splitlines() if l.lower().startswith(\"private\")][0] pub = [l.split(\":\", 1)[1].strip() for l in out.splitlines() if \"password\" in l.lower() or l.lower().startswith(\"public\")][0] short_id = secrets.token_hex(4) config = { \"log\": {\"loglevel\": \"warning\"}, \"inbounds\": [{ \"listen\": \"0.0.0.0\", \"port\": 443, \"protocol\": \"vless\", \"settings\": { \"clients\": [{\"id\": uid, \"flow\": \"xtls-rprx-vision\"}], \"decryption\": \"none\" }, \"streamSettings\": { \"network\": \"raw\", \"security\": \"reality\", \"realitySettings\": { \"target\": \"www.cloudflare.com:443\", \"serverNames\": [\"www.cloudflare.com\"], \"privateKey\": priv, \"shortIds\": [short_id] } }, \"sniffing\": {\"enabled\": True, \"destOverride\": [\"http\", \"tls\", \"quic\"], \"routeOnly\": True} }], \"outbounds\": [ {\"protocol\": \"freedom\", \"tag\": \"direct\"}, {\"protocol\": \"blackhole\", \"tag\": \"block\"} ], \"routing\": {\"rules\": [ {\"type\": \"field\", \"ip\": [\"geoip:private\"], \"outboundTag\": \"block\"} ]} } open(\"/usr/local/etc/xray/config.json\", \"w\").write(json.dumps(config, indent=2)) open(\"/root/reality-node.txt\", \"w\").write( f\"uuid: {uid}\\npublic-key: {pub}\\nshort-id: {short_id}\\nsni: www.cloudflare.com\\n\") print(\"xray config written\") PY python3 /root/setup_xray.py chmod 600 /root/reality-node.txt chown root:xray /usr/local/etc/xray/config.json chmod 640 /usr/local/etc/xray/config.json 脚本里 target 和 serverNames 的 www.cloudflare.com 如果换成别的站，第三节客户端配置里的 servername 要同步换成同一个。\n坑二：伪装站选择 我一开始选的伪装站是 www.microsoft.com，参数全对、密钥全对，握手就是失败。原因是微软站的 TLS 证书记录超过 Reality 的 8192 字节上限，握手直接被拒。\n选伪装站前先用 Xray 自带工具测证书链长度，选小的：\nxray tls ping www.cloudflare.com xray tls ping www.apple.com 我测出来 Cloudflare 约 2529 字节，Apple 约 3228 字节，都远低于上限，最后用了 Cloudflare。\n启动并验证：\nxray run -test -config /usr/local/etc/xray/config.json systemctl restart xray systemctl is-active xray ss -tlnp | grep 443 看到 Configuration OK 和 active，且 443 在监听，服务端就好了。\n三、生成 Clash Meta 客户端配置 再写一个脚本，读服务器上的节点参数，生成 Clash Meta 的 YAML。字段按 Mihomo 官方文档写：\ncat \u003e /root/make_clash.py \u003c\u003c'PY' import urllib.request vals = {} for line in open(\"/root/reality-node.txt\"): if \":\" in line: k, v = line.split(\":\", 1) vals[k.strip()] = v.strip() ip = urllib.request.urlopen(\"https://api.ipify.org\", timeout=5).read().decode().strip() yaml = f\"\"\"mixed-port: 7890 allow-lan: false mode: rule log-level: info ipv6: false geodata-mode: true geo-auto-update: true unified-delay: true tcp-concurrent: true proxies: - name: Reality type: vless server: {ip} port: 443 uuid: \"{vals['uuid']}\" network: tcp udp: true tls: true flow: xtls-rprx-vision packet-encoding: xudp encryption: \"\" servername: www.cloudflare.com alpn: - h2 - http/1.1 client-fingerprint: chrome reality-opts: public-key: \"{vals['public-key']}\" short-id: \"{vals['short-id']}\" proxy-groups: - name: Proxy type: select proxies: - Reality - DIRECT rules: - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve - IP-CIDR6,::1/128,DIRECT,no-resolve - DOMAIN-SUFFIX,localhost,DIRECT - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve - GEOSITE,cn,DIRECT - GEOIP,CN,DIRECT - MATCH,Proxy \"\"\" open(\"/root/config.yaml\", \"w\").write(yaml) print(\"written /root/config.yaml\") PY python3 /root/make_clash.py servername: www.cloudflare.com 要和第二节服务端伪装站保持一致，换伪装站时两边一起换。\n把配置传到手机 如果你想两个节点加完再测试，可以先跳过这一步，最后再看这里。配置文件带凭据，用临时 HTTP 服务加随机文件名传到手机，扫码或手敲地址下载，5 分钟自动关闭：\nTOKEN=$(openssl rand -hex 16) rm -rf /tmp/share mkdir -p /tmp/share cp /root/config.yaml /tmp/share/$TOKEN.yaml echo \"http://$(curl -4 -s https://api.ipify.org):18080/$TOKEN.yaml\" \u003e /root/url.txt qrencode -t UTF8 -m 2 \u003c /root/url.txt timeout 300 python3 -m http.server 18080 --bind 0.0.0.0 --directory /tmp/share 两个注意点：下载前先关手机上的 Clash，不然下载请求会走那个还没配好的节点；PowerShell 终端渲染二维码会变形扫不了，扫不了就把地址缩短后在手机浏览器手敲。文件名是自己定的，先把配置复制成一个短名字：\ncp /root/config.yaml /tmp/share/x.yaml 然后手机浏览器手敲 http://服务器IP:18080/x.yaml 就能下载，x.yaml 就是上一步自己起的名字，起什么名地址里就写什么。\n下载完立刻清理临时文件：\nrm -rf /tmp/share /root/url.txt 导入 Clash Meta 后选中节点，打开 Google 和 YouTube 验证。再看一眼 Clash 日志：国内域名应该显示 match GeoSite(cn) using DIRECT，Google 显示 match Match using Proxy，分流就生效了。\n四、再加一个 Hysteria2 节点 Reality 走 TCP，运营商线路抽风时可能整段超时，虽然切换一下手机网络就恢复了，但还是不如有个走 UDP 的 HY2 备用稳定。\nHysteria2 基于 QUIC，速度上限高。装官方版：\nbash \u003c(curl -fsSL https://get.hy2.sh/) hysteria version 我装的是 v2.14.1。Clash Meta 支持 Hysteria2，只用最基础的字段就不会有兼容问题。\nHY2 需要 TLS 证书。没有域名就用自签证书，客户端用证书指纹固定来验证，比单纯跳过验证安全。下面的脚本一次生成密码、证书和服务端配置，密码只存在服务器上：\npython3 - \u003c\u003c'PY' import secrets, subprocess password = secrets.token_urlsafe(24) subprocess.run([\"openssl\", \"req\", \"-x509\", \"-nodes\", \"-newkey\", \"ec\", \"-pkeyopt\", \"ec_paramgen_curve:prime256v1\", \"-days\", \"3650\", \"-keyout\", \"/etc/hysteria/server.key\", \"-out\", \"/etc/hysteria/server.crt\", \"-subj\", \"/CN=www.bing.com\", \"-addext\", \"subjectAltName=DNS:www.bing.com\"], check=True, capture_output=True) fp = subprocess.check_output( [\"openssl\", \"x509\", \"-noout\", \"-fingerprint\", \"-sha256\", \"-in\", \"/etc/hysteria/server.crt\"], text=True).strip().split(\"=\", 1)[1] config = f\"\"\"listen: :443 tls: cert: /etc/hysteria/server.crt key: /etc/hysteria/server.key auth: type: password password: {password} masquerade: type: proxy proxy: url: https://www.bing.com/ rewriteHost: true \"\"\" open(\"/etc/hysteria/config.yaml\", \"w\").write(config) open(\"/root/hy2-node.txt\", \"w\").write( f\"password: {password}\\nsni: www.bing.com\\nfingerprint: {fp}\\n\") print(\"hy2 config written\") PY chown hysteria:hysteria /etc/hysteria/config.yaml /etc/hysteria/server.key /etc/hysteria/server.crt chmod 640 /etc/hysteria/config.yaml /etc/hysteria/server.key chmod 644 /etc/hysteria/server.crt chmod 600 /root/hy2-node.txt www.bing.com 在脚本里出现三处（证书 CN、subjectAltName、masquerade 目标），要换成别的站三处一起换。\n启动并验证：\nsystemctl enable --now hysteria-server systemctl is-active hysteria-server ss -ulnp | grep 443 journalctl -u hysteria-server -n 10 --no-pager 日志出现 server up and running、UDP 443 在监听就好了。\n把 HY2 加进 Clash 配置 在原来的配置文件里插入 HY2 节点，并加进 Proxy 组。改之前先备份：\ncp /root/config.yaml /root/config.yaml.bak-before-hy2 python3 - \u003c\u003c'PY' import urllib.request vals = {} for line in open(\"/root/hy2-node.txt\"): if \":\" in line: k, v = line.split(\":\", 1) vals[k.strip()] = v.strip() ip = urllib.request.urlopen(\"https://api.ipify.org\", timeout=5).read().decode().strip() s = open(\"/root/config.yaml\", encoding=\"utf-8\").read() assert \"HY2\" not in s, \"already added\" assert s.count(\" - Reality\\n\") == 1, \"group entry not found\" block = f\"\"\" - name: HY2 type: hysteria2 server: {ip} port: 443 password: \"{vals['password']}\" sni: {vals['sni']} skip-cert-verify: true fingerprint: \"{vals['fingerprint']}\" alpn: - h3 \"\"\" s = s.replace(\"proxy-groups:\", block + \"proxy-groups:\", 1) s = s.replace(\" - Reality\\n\", \" - Reality\\n - HY2\\n\", 1) open(\"/root/config.yaml\", \"w\", encoding=\"utf-8\").write(s) print(\"hy2 added to config.yaml\") PY grep -c HY2 /root/config.yaml 再用第三节的临时下载方法把新配置传到手机导入，选中 HY2 测延迟、开 Google，正常就完成了。\n五、日常维护要点 Xray 不要自动升级，停在 v26.3.27 保证 Clash Meta 能连；Hysteria2 可以正常更新。 两个服务的日志级别保持 warning，排查问题时临时改 info，查完改回来。 凭据文件都在服务器 /root/ 下且权限 600：reality-node.txt、hy2-node.txt、config.yaml。重跑 setup_xray.py 会重新生成 UUID 和密钥，旧客户端配置随之失效，不要随手重跑。 测速没数字不等于节点挂了，先看 Clash 日志和实际打开网页。延迟数字只在同一测试口径下可比。 连不上先切换手机网络复测，运营商线路临时问题很常见，不要一上来就改服务器配置。 临时下载服务用完就清理，不要把带凭据的配置长期挂在 HTTP 上。 到这里，一台低配 VPS 上就有了 Reality + HY2 双协议节点和国内分流，日常用足够了。\n",
+  "wordCount" : "2984",
+  "inLanguage": "zh-cn",
+  "image": "https://wujiangbian.github.io/avatar.jpg","datePublished": "2026-12-17T14:46:00+08:00",
+  "dateModified": "2026-12-17T14:46:00+08:00",
+  "author":{
+    "@type": "Person",
+    "name": "wujiangbian"
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://wujiangbian.github.io/posts/vps-proxy-node-from-scratch/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "wujiangbian 的博客",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://wujiangbian.github.io/avatar.jpg"
+    }
+  }
+}
+</script>
+</head>
+<body id="top">
+    <header class="header">
+    <nav class="header-nav">
+        <div class="logo">
+            <a href="https://wujiangbian.github.io/" accesskey="h" title="wujiangbian 的博客 (Alt + H)">
+                <img src="https://wujiangbian.github.io/avatar.jpg" alt=""
+                    height="30">wujiangbian 的博客</a>
+        </div>
+        <div class="header-right">
+        <ul id="menu" class="menu">
+            <li>
+                <a href="https://wujiangbian.github.io/about/" title="关于">
+                    <span>关于</span>
+                </a>
+            </li>
+            <li>
+                <a href="https://wujiangbian.github.io/archives/" title="归档">
+                    <span>归档</span>
+                </a>
+            </li>
+            <li>
+                <a href="https://wujiangbian.github.io/search/" title="搜索 (Alt &#43; /)" accesskey=/>
+                    <span>搜索</span>
+                </a>
+            </li>
+        </ul>
+        <div class="social-icons">
+            <a href="https://github.com/wujiangbian" target="_blank" rel="noopener noreferrer me"
+                title="Github">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+    stroke-linecap="round" stroke-linejoin="round">
+    <path
+        d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22">
+    </path>
+</svg>
+            </a>
+            <a href="https://neodb.social/users/wujiangbian/" target="_blank" rel="noopener noreferrer me"
+                title="Neodb">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="14 14 68 68">
+<defs><mask id="neodb-star-knockout" maskUnits="userSpaceOnUse" x="14" y="14" width="68" height="68">
+<rect x="14" y="14" width="68" height="68" fill="#ffffff"/>
+<path d="M57 30.5V22 M57 30.5L65.085 27.873 M57 30.5L61.996 37.377 M57 30.5L52.004 37.377 M57 30.5L48.915 27.873" fill="none" stroke="#000000" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+</mask></defs>
+<path fill="currentColor" mask="url(#neodb-star-knockout)" d="M 22 16 L 74 16 A 6 6 0 0 1 80 22 L 80 38 A 6 6 0 0 1 74 44 L 71.3246 44 A 4.2 4.2 0 0 0 68.4495 51.2617 A 6.5 6.5 0 1 1 59.5505 51.2617 A 4.2 4.2 0 0 0 56.6754 44 L 37.3246 44 A 0.2 0.2 0 0 1 37.1877 43.6542 A 10.5 10.5 0 1 0 22.8123 43.6542 A 0.2 0.2 0 0 1 22.6754 44 L 22 44 A 6 6 0 0 1 16 38 L 16 22 A 6 6 0 0 1 22 16 Z"/>
+<path fill="currentColor" d="M 22 48 L 22.6754 48 A 4.2 4.2 0 0 0 25.5505 40.7383 A 6.5 6.5 0 1 1 34.4495 40.7383 A 4.2 4.2 0 0 0 37.3246 48 L 38 48 A 6 6 0 0 1 44 54 L 44 56.6754 A 0.2 0.2 0 0 1 43.6542 56.8123 A 10.5 10.5 0 1 0 43.6542 71.1877 A 0.2 0.2 0 0 1 44 71.3246 L 44 74 A 6 6 0 0 1 38 80 L 22 80 A 6 6 0 0 1 16 74 L 16 54 A 6 6 0 0 1 22 48 Z"/>
+<path fill="currentColor" d="M 54 48 L 56.6754 48 A 0.2 0.2 0 0 1 56.8123 48.3458 A 10.5 10.5 0 1 0 71.1877 48.3458 A 0.2 0.2 0 0 1 71.3246 48 L 74 48 A 6 6 0 0 1 80 54 L 80 74 A 6 6 0 0 1 74 80 L 54 80 A 6 6 0 0 1 48 74 L 48 71.3246 A 4.2 4.2 0 0 0 40.7383 68.4495 A 6.5 6.5 0 1 1 40.7383 59.5505 A 4.2 4.2 0 0 0 48 56.6754 L 48 54 A 6 6 0 0 1 54 48 Z"/>
+</svg>
+            </a>
+        </div>
+        <button id="theme-toggle" class="theme-toggle" accesskey="t" title="(Alt + T)" aria-label="Toggle theme">
+            <svg class="moon" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+            <svg class="sun" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+        </button>
+        </div>
+    </nav>
+</header>
+<main class="main">
+
+<article class="post-single">
+  <header class="post-header">
+    <nav class="breadcrumbs" role="navigation" aria-label="Breadcrumb">
+            <a href="/">Home</a>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right">
+                <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+            <a href="/posts/">Posts</a>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right">
+        <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+</nav>
+    <h1 class="post-title entry-hint-parent">
+      如何从零开始用vps搭建代理节点（自存）
+    </h1>
+    <div class="post-meta">
+
+<span title='2026-12-17T14:46:00+08:00'>2026年12月17日</span>&nbsp;·&nbsp;<span>6 min</span>&nbsp;·&nbsp;<span>wujiangbian</span>
+
+</div>
+  </header> 
+  <div class="post-content md-content"><p>这篇记录我在一台日本东京的 VPS 上从零搭建代理节点的全过程：先装 VLESS + REALITY，再加 Hysteria2，最后给 Clash Meta 配上国内直连分流。中间踩了几个很典型的坑，一并写出来，照着做可以少走弯路。</p>
+<p>最终效果：手机 Clash Meta 里有两个节点，Reality 走 TCP 443，HY2 走 UDP 443；国内网站直连，国外网站走节点。两个协议互为备份，TCP 被运营商临时拦截时切 HY2，UDP 被限速时切 Reality。</p>
+<p>文中所有 IP、UUID、密码都是占位符，实际值只存在服务器上。</p>
+<h2 id="一准备工作">一、准备工作<a hidden class="anchor" aria-hidden="true" href="#一准备工作">#</a></h2>
+<p>需要一台有公网 IP 的 VPS，我这台配置很低：Debian 12、1 核、约 470MiB 内存、10G 硬盘。内存小，所以全程不用 Docker，原生安装加 systemd 管理服务。</p>
+<p>最好用你的本地终端 SSH 登录：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-powershell" data-lang="powershell"><span style="display:flex;"><span>ssh -p 你的SSH端口 root@你的服务器IP
+</span></span></code></pre></div><p>登录后第一件事改 root 密码，这样方便后续操作：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>passwd
+</span></span></code></pre></div><p>然后检查现有环境，确认机器是干净的、443 端口没被占用。如果已经了解自己的服务器配置，只敲这四条短命令就够了：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat /etc/os-release
+</span></span><span style="display:flex;"><span>free -h
+</span></span><span style="display:flex;"><span>ss -tlnp
+</span></span><span style="display:flex;"><span>ss -ulnp | grep <span style="color:#ae81ff">443</span>
+</span></span></code></pre></div><p>如果不清楚自己的服务器配置，可以把下面整段复制粘贴执行，它只读取系统、资源、网络、端口、服务和已有程序信息，不会修改服务器：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#f92672">{</span>
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;===== 系统 =====&#34;</span>
+</span></span><span style="display:flex;"><span>grep -E <span style="color:#e6db74">&#39;^(PRETTY_NAME|VERSION_ID)=&#39;</span> /etc/os-release
+</span></span><span style="display:flex;"><span>uname -m
+</span></span><span style="display:flex;"><span>uname -r
+</span></span><span style="display:flex;"><span>uptime
+</span></span><span style="display:flex;"><span>echo
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;===== CPU / 内存 / 磁盘 =====&#34;</span>
+</span></span><span style="display:flex;"><span>nproc
+</span></span><span style="display:flex;"><span>grep -m1 <span style="color:#e6db74">&#34;model name&#34;</span> /proc/cpuinfo
+</span></span><span style="display:flex;"><span>free -h
+</span></span><span style="display:flex;"><span>df -hT /
+</span></span><span style="display:flex;"><span>echo
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;===== 网络 =====&#34;</span>
+</span></span><span style="display:flex;"><span>ip -brief address
+</span></span><span style="display:flex;"><span>ip route
+</span></span><span style="display:flex;"><span>echo
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;===== 监听端口 =====&#34;</span>
+</span></span><span style="display:flex;"><span>ss -tulnp
+</span></span><span style="display:flex;"><span>echo
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;===== 正在运行的服务 =====&#34;</span>
+</span></span><span style="display:flex;"><span>systemctl --type<span style="color:#f92672">=</span>service --state<span style="color:#f92672">=</span>running --no-legend --no-pager | awk <span style="color:#e6db74">&#39;{print $1}&#39;</span>
+</span></span><span style="display:flex;"><span>echo
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;===== Docker =====&#34;</span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">if</span> command -v docker &gt;/dev/null 2&gt;&amp;1; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>  docker --version
+</span></span><span style="display:flex;"><span>  docker ps -a
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">else</span>
+</span></span><span style="display:flex;"><span>  echo <span style="color:#e6db74">&#34;Docker 未安装&#34;</span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">fi</span>
+</span></span><span style="display:flex;"><span>echo
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;===== 已有代理或 Web 程序 =====&#34;</span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">for</span> cmd in xray sing-box v2ray trojan-go hysteria hysteria2 ss-server nginx caddy haproxy; <span style="color:#66d9ef">do</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> command -v <span style="color:#e6db74">&#34;</span>$cmd<span style="color:#e6db74">&#34;</span> &gt;/dev/null 2&gt;&amp;1; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>    echo <span style="color:#e6db74">&#34;</span>$cmd<span style="color:#e6db74">: </span><span style="color:#66d9ef">$(</span>command -v <span style="color:#e6db74">&#34;</span>$cmd<span style="color:#e6db74">&#34;</span><span style="color:#66d9ef">)</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">fi</span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">done</span>
+</span></span><span style="display:flex;"><span>ps aux | grep -E <span style="color:#e6db74">&#39;[x]ray|[s]ing-box|[v]2ray|[t]rojan|[h]ysteria|[s]s-server&#39;</span> <span style="color:#f92672">||</span> true
+</span></span><span style="display:flex;"><span>ls -ld /etc/xray /usr/local/etc/xray /etc/sing-box /etc/v2ray 2&gt;/dev/null <span style="color:#f92672">||</span> true
+</span></span><span style="display:flex;"><span>echo
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;===== 防火墙状态 =====&#34;</span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">if</span> command -v ufw &gt;/dev/null 2&gt;&amp;1; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>  ufw status verbose
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">else</span>
+</span></span><span style="display:flex;"><span>  echo <span style="color:#e6db74">&#34;UFW 未安装&#34;</span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">fi</span>
+</span></span><span style="display:flex;"><span>systemctl is-active nftables 2&gt;/dev/null <span style="color:#f92672">||</span> true
+</span></span><span style="display:flex;"><span>systemctl is-active firewalld 2&gt;/dev/null <span style="color:#f92672">||</span> true
+</span></span><span style="display:flex;"><span><span style="color:#f92672">}</span>
+</span></span></code></pre></div><p>看输出主要确认四件事：系统版本和架构、内存够不够、443 的 TCP/UDP 有没有被占用、有没有已经装好的代理程序（有的话优先接续，不要覆盖重装）。</p>
+<h2 id="二安装-xrayvless--reality">二、安装 Xray（VLESS + REALITY）<a hidden class="anchor" aria-hidden="true" href="#二安装-xrayvless--reality">#</a></h2>
+<p>协议选 VLESS + REALITY + Vision。Reality 不需要自己的域名和证书，它借用一个真实网站的 TLS 握手做伪装，流量看起来像正常访问那个网站。</p>
+<h3 id="坑一xray-新版和-clash-meta-不兼容">坑一：Xray 新版和 Clash Meta 不兼容<a hidden class="anchor" aria-hidden="true" href="#坑一xray-新版和-clash-meta-不兼容">#</a></h3>
+<p>安装前先确认客户端和服务端版本是否兼容。我用的是 Clash Meta（Mihomo 内核），查 Mihomo 文档得知：Xray v26.7.11 之后故意改了 Reality 握手，Mihomo 明确不兼容这个版本之后的 Xray，装最新版会一直握手失败。所以直接用官方安装脚本装兼容的 v26.3.27，不要装最新版：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>bash -c <span style="color:#e6db74">&#34;</span><span style="color:#66d9ef">$(</span>curl -L https://github.com/XTLS/Xray-install/raw/main/install-release.sh<span style="color:#66d9ef">)</span><span style="color:#e6db74">&#34;</span> @ install --version v26.3.27 --force
+</span></span><span style="display:flex;"><span>xray version
+</span></span></code></pre></div><p>装完用 <code>xray version</code> 确认版本号对。之后这个版本不要自动升级，升级了 Clash Meta 就连不上。</p>
+<h3 id="生成服务端配置">生成服务端配置<a hidden class="anchor" aria-hidden="true" href="#生成服务端配置">#</a></h3>
+<p>写一个脚本生成 UUID、X25519 密钥对和 short-id，并写出服务端配置。凭据只保存在服务器的 <code>/root/reality-node.txt</code>，权限 600：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt; /root/setup_xray.py <span style="color:#e6db74">&lt;&lt;&#39;PY&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">import json, secrets, subprocess, uuid
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">uid = str(uuid.uuid4())
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">out = subprocess.check_output([&#34;xray&#34;, &#34;x25519&#34;], text=True)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">priv = [l.split(&#34;:&#34;, 1)[1].strip() for l in out.splitlines()
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        if l.lower().startswith(&#34;private&#34;)][0]
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">pub = [l.split(&#34;:&#34;, 1)[1].strip() for l in out.splitlines()
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">       if &#34;password&#34; in l.lower() or l.lower().startswith(&#34;public&#34;)][0]
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">short_id = secrets.token_hex(4)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">config = {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#34;log&#34;: {&#34;loglevel&#34;: &#34;warning&#34;},
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#34;inbounds&#34;: [{
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        &#34;listen&#34;: &#34;0.0.0.0&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        &#34;port&#34;: 443,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        &#34;protocol&#34;: &#34;vless&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        &#34;settings&#34;: {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            &#34;clients&#34;: [{&#34;id&#34;: uid, &#34;flow&#34;: &#34;xtls-rprx-vision&#34;}],
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            &#34;decryption&#34;: &#34;none&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        },
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        &#34;streamSettings&#34;: {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            &#34;network&#34;: &#34;raw&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            &#34;security&#34;: &#34;reality&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            &#34;realitySettings&#34;: {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">                &#34;target&#34;: &#34;www.cloudflare.com:443&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">                &#34;serverNames&#34;: [&#34;www.cloudflare.com&#34;],
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">                &#34;privateKey&#34;: priv,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">                &#34;shortIds&#34;: [short_id]
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        },
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        &#34;sniffing&#34;: {&#34;enabled&#34;: True,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">                     &#34;destOverride&#34;: [&#34;http&#34;, &#34;tls&#34;, &#34;quic&#34;],
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">                     &#34;routeOnly&#34;: True}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }],
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#34;outbounds&#34;: [
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        {&#34;protocol&#34;: &#34;freedom&#34;, &#34;tag&#34;: &#34;direct&#34;},
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        {&#34;protocol&#34;: &#34;blackhole&#34;, &#34;tag&#34;: &#34;block&#34;}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    ],
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#34;routing&#34;: {&#34;rules&#34;: [
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        {&#34;type&#34;: &#34;field&#34;, &#34;ip&#34;: [&#34;geoip:private&#34;], &#34;outboundTag&#34;: &#34;block&#34;}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    ]}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">open(&#34;/usr/local/etc/xray/config.json&#34;, &#34;w&#34;).write(json.dumps(config, indent=2))
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">open(&#34;/root/reality-node.txt&#34;, &#34;w&#34;).write(
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    f&#34;uuid: {uid}\npublic-key: {pub}\nshort-id: {short_id}\nsni: www.cloudflare.com\n&#34;)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">print(&#34;xray config written&#34;)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">PY</span>
+</span></span><span style="display:flex;"><span>python3 /root/setup_xray.py
+</span></span><span style="display:flex;"><span>chmod <span style="color:#ae81ff">600</span> /root/reality-node.txt
+</span></span><span style="display:flex;"><span>chown root:xray /usr/local/etc/xray/config.json
+</span></span><span style="display:flex;"><span>chmod <span style="color:#ae81ff">640</span> /usr/local/etc/xray/config.json
+</span></span></code></pre></div><p>脚本里 <code>target</code> 和 <code>serverNames</code> 的 <code>www.cloudflare.com</code> 如果换成别的站，第三节客户端配置里的 <code>servername</code> 要同步换成同一个。</p>
+<h3 id="坑二伪装站选择">坑二：伪装站选择<a hidden class="anchor" aria-hidden="true" href="#坑二伪装站选择">#</a></h3>
+<p>我一开始选的伪装站是 <code>www.microsoft.com</code>，参数全对、密钥全对，握手就是失败。原因是微软站的 TLS 证书记录超过 Reality 的 8192 字节上限，握手直接被拒。</p>
+<p>选伪装站前先用 Xray 自带工具测证书链长度，选小的：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>xray tls ping www.cloudflare.com
+</span></span><span style="display:flex;"><span>xray tls ping www.apple.com
+</span></span></code></pre></div><p>我测出来 Cloudflare 约 2529 字节，Apple 约 3228 字节，都远低于上限，最后用了 Cloudflare。</p>
+<p>启动并验证：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>xray run -test -config /usr/local/etc/xray/config.json
+</span></span><span style="display:flex;"><span>systemctl restart xray
+</span></span><span style="display:flex;"><span>systemctl is-active xray
+</span></span><span style="display:flex;"><span>ss -tlnp | grep <span style="color:#ae81ff">443</span>
+</span></span></code></pre></div><p>看到 <code>Configuration OK</code> 和 <code>active</code>，且 443 在监听，服务端就好了。</p>
+<h2 id="三生成-clash-meta-客户端配置">三、生成 Clash Meta 客户端配置<a hidden class="anchor" aria-hidden="true" href="#三生成-clash-meta-客户端配置">#</a></h2>
+<p>再写一个脚本，读服务器上的节点参数，生成 Clash Meta 的 YAML。字段按 Mihomo 官方文档写：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt; /root/make_clash.py <span style="color:#e6db74">&lt;&lt;&#39;PY&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">import urllib.request
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">vals = {}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">for line in open(&#34;/root/reality-node.txt&#34;):
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    if &#34;:&#34; in line:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        k, v = line.split(&#34;:&#34;, 1)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        vals[k.strip()] = v.strip()
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">ip = urllib.request.urlopen(&#34;https://api.ipify.org&#34;, timeout=5).read().decode().strip()
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">yaml = f&#34;&#34;&#34;mixed-port: 7890
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">allow-lan: false
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">mode: rule
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">log-level: info
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">ipv6: false
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">geodata-mode: true
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">geo-auto-update: true
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">unified-delay: true
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">tcp-concurrent: true
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">proxies:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  - name: Reality
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    type: vless
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    server: {ip}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    port: 443
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    uuid: &#34;{vals[&#39;uuid&#39;]}&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    network: tcp
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    udp: true
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    tls: true
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    flow: xtls-rprx-vision
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    packet-encoding: xudp
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    encryption: &#34;&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    servername: www.cloudflare.com
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    alpn:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      - h2
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      - http/1.1
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    client-fingerprint: chrome
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    reality-opts:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      public-key: &#34;{vals[&#39;public-key&#39;]}&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      short-id: &#34;{vals[&#39;short-id&#39;]}&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">proxy-groups:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  - name: Proxy
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    type: select
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    proxies:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      - Reality
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      - DIRECT
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">rules:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  - IP-CIDR6,::1/128,DIRECT,no-resolve
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  - DOMAIN-SUFFIX,localhost,DIRECT
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  - GEOSITE,cn,DIRECT
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  - GEOIP,CN,DIRECT
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  - MATCH,Proxy
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">&#34;&#34;&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">open(&#34;/root/config.yaml&#34;, &#34;w&#34;).write(yaml)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">print(&#34;written /root/config.yaml&#34;)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">PY</span>
+</span></span><span style="display:flex;"><span>python3 /root/make_clash.py
+</span></span></code></pre></div><p><code>servername: www.cloudflare.com</code> 要和第二节服务端伪装站保持一致，换伪装站时两边一起换。</p>
+<h3 id="把配置传到手机">把配置传到手机<a hidden class="anchor" aria-hidden="true" href="#把配置传到手机">#</a></h3>
+<p>如果你想两个节点加完再测试，可以先跳过这一步，最后再看这里。配置文件带凭据，用临时 HTTP 服务加随机文件名传到手机，扫码或手敲地址下载，5 分钟自动关闭：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>TOKEN<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>openssl rand -hex 16<span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>rm -rf /tmp/share
+</span></span><span style="display:flex;"><span>mkdir -p /tmp/share
+</span></span><span style="display:flex;"><span>cp /root/config.yaml /tmp/share/$TOKEN.yaml
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;http://</span><span style="color:#66d9ef">$(</span>curl -4 -s https://api.ipify.org<span style="color:#66d9ef">)</span><span style="color:#e6db74">:18080/</span>$TOKEN<span style="color:#e6db74">.yaml&#34;</span> &gt; /root/url.txt
+</span></span><span style="display:flex;"><span>qrencode -t UTF8 -m <span style="color:#ae81ff">2</span> &lt; /root/url.txt
+</span></span><span style="display:flex;"><span>timeout <span style="color:#ae81ff">300</span> python3 -m http.server <span style="color:#ae81ff">18080</span> --bind 0.0.0.0 --directory /tmp/share
+</span></span></code></pre></div><p>两个注意点：下载前先关手机上的 Clash，不然下载请求会走那个还没配好的节点；PowerShell 终端渲染二维码会变形扫不了，扫不了就把地址缩短后在手机浏览器手敲。文件名是自己定的，先把配置复制成一个短名字：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cp /root/config.yaml /tmp/share/x.yaml
+</span></span></code></pre></div><p>然后手机浏览器手敲 <code>http://服务器IP:18080/x.yaml</code> 就能下载，<code>x.yaml</code> 就是上一步自己起的名字，起什么名地址里就写什么。</p>
+<p>下载完立刻清理临时文件：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>rm -rf /tmp/share /root/url.txt
+</span></span></code></pre></div><p>导入 Clash Meta 后选中节点，打开 Google 和 YouTube 验证。再看一眼 Clash 日志：国内域名应该显示 <code>match GeoSite(cn) using DIRECT</code>，Google 显示 <code>match Match using Proxy</code>，分流就生效了。</p>
+<h2 id="四再加一个-hysteria2-节点">四、再加一个 Hysteria2 节点<a hidden class="anchor" aria-hidden="true" href="#四再加一个-hysteria2-节点">#</a></h2>
+<p>Reality 走 TCP，运营商线路抽风时可能整段超时，虽然切换一下手机网络就恢复了，但还是不如有个走 UDP 的 HY2 备用稳定。</p>
+<p>Hysteria2 基于 QUIC，速度上限高。装官方版：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>bash &lt;<span style="color:#f92672">(</span>curl -fsSL https://get.hy2.sh/<span style="color:#f92672">)</span>
+</span></span><span style="display:flex;"><span>hysteria version
+</span></span></code></pre></div><p>我装的是 v2.14.1。Clash Meta 支持 Hysteria2，只用最基础的字段就不会有兼容问题。</p>
+<p>HY2 需要 TLS 证书。没有域名就用自签证书，客户端用证书指纹固定来验证，比单纯跳过验证安全。下面的脚本一次生成密码、证书和服务端配置，密码只存在服务器上：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>python3 - <span style="color:#e6db74">&lt;&lt;&#39;PY&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">import secrets, subprocess
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">password = secrets.token_urlsafe(24)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">subprocess.run([&#34;openssl&#34;, &#34;req&#34;, &#34;-x509&#34;, &#34;-nodes&#34;, &#34;-newkey&#34;, &#34;ec&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">                &#34;-pkeyopt&#34;, &#34;ec_paramgen_curve:prime256v1&#34;, &#34;-days&#34;, &#34;3650&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">                &#34;-keyout&#34;, &#34;/etc/hysteria/server.key&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">                &#34;-out&#34;, &#34;/etc/hysteria/server.crt&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">                &#34;-subj&#34;, &#34;/CN=www.bing.com&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">                &#34;-addext&#34;, &#34;subjectAltName=DNS:www.bing.com&#34;],
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">               check=True, capture_output=True)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">fp = subprocess.check_output(
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    [&#34;openssl&#34;, &#34;x509&#34;, &#34;-noout&#34;, &#34;-fingerprint&#34;, &#34;-sha256&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">     &#34;-in&#34;, &#34;/etc/hysteria/server.crt&#34;], text=True).strip().split(&#34;=&#34;, 1)[1]
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">config = f&#34;&#34;&#34;listen: :443
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">tls:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  cert: /etc/hysteria/server.crt
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  key: /etc/hysteria/server.key
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">auth:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  type: password
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  password: {password}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">masquerade:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  type: proxy
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  proxy:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    url: https://www.bing.com/
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    rewriteHost: true
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">&#34;&#34;&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">open(&#34;/etc/hysteria/config.yaml&#34;, &#34;w&#34;).write(config)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">open(&#34;/root/hy2-node.txt&#34;, &#34;w&#34;).write(
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    f&#34;password: {password}\nsni: www.bing.com\nfingerprint: {fp}\n&#34;)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">print(&#34;hy2 config written&#34;)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">PY</span>
+</span></span><span style="display:flex;"><span>chown hysteria:hysteria /etc/hysteria/config.yaml /etc/hysteria/server.key /etc/hysteria/server.crt
+</span></span><span style="display:flex;"><span>chmod <span style="color:#ae81ff">640</span> /etc/hysteria/config.yaml /etc/hysteria/server.key
+</span></span><span style="display:flex;"><span>chmod <span style="color:#ae81ff">644</span> /etc/hysteria/server.crt
+</span></span><span style="display:flex;"><span>chmod <span style="color:#ae81ff">600</span> /root/hy2-node.txt
+</span></span></code></pre></div><p><code>www.bing.com</code> 在脚本里出现三处（证书 CN、subjectAltName、masquerade 目标），要换成别的站三处一起换。</p>
+<p>启动并验证：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>systemctl enable --now hysteria-server
+</span></span><span style="display:flex;"><span>systemctl is-active hysteria-server
+</span></span><span style="display:flex;"><span>ss -ulnp | grep <span style="color:#ae81ff">443</span>
+</span></span><span style="display:flex;"><span>journalctl -u hysteria-server -n <span style="color:#ae81ff">10</span> --no-pager
+</span></span></code></pre></div><p>日志出现 <code>server up and running</code>、UDP 443 在监听就好了。</p>
+<h3 id="把-hy2-加进-clash-配置">把 HY2 加进 Clash 配置<a hidden class="anchor" aria-hidden="true" href="#把-hy2-加进-clash-配置">#</a></h3>
+<p>在原来的配置文件里插入 HY2 节点，并加进 Proxy 组。改之前先备份：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cp /root/config.yaml /root/config.yaml.bak-before-hy2
+</span></span><span style="display:flex;"><span>python3 - <span style="color:#e6db74">&lt;&lt;&#39;PY&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">import urllib.request
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">vals = {}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">for line in open(&#34;/root/hy2-node.txt&#34;):
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    if &#34;:&#34; in line:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        k, v = line.split(&#34;:&#34;, 1)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        vals[k.strip()] = v.strip()
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">ip = urllib.request.urlopen(&#34;https://api.ipify.org&#34;, timeout=5).read().decode().strip()
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">s = open(&#34;/root/config.yaml&#34;, encoding=&#34;utf-8&#34;).read()
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">assert &#34;HY2&#34; not in s, &#34;already added&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">assert s.count(&#34;      - Reality\n&#34;) == 1, &#34;group entry not found&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">block = f&#34;&#34;&#34;  - name: HY2
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    type: hysteria2
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    server: {ip}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    port: 443
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    password: &#34;{vals[&#39;password&#39;]}&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    sni: {vals[&#39;sni&#39;]}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    skip-cert-verify: true
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    fingerprint: &#34;{vals[&#39;fingerprint&#39;]}&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    alpn:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      - h3
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">&#34;&#34;&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">s = s.replace(&#34;proxy-groups:&#34;, block + &#34;proxy-groups:&#34;, 1)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">s = s.replace(&#34;      - Reality\n&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">              &#34;      - Reality\n      - HY2\n&#34;, 1)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">open(&#34;/root/config.yaml&#34;, &#34;w&#34;, encoding=&#34;utf-8&#34;).write(s)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">print(&#34;hy2 added to config.yaml&#34;)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">PY</span>
+</span></span><span style="display:flex;"><span>grep -c HY2 /root/config.yaml
+</span></span></code></pre></div><p>再用第三节的临时下载方法把新配置传到手机导入，选中 HY2 测延迟、开 Google，正常就完成了。</p>
+<h2 id="五日常维护要点">五、日常维护要点<a hidden class="anchor" aria-hidden="true" href="#五日常维护要点">#</a></h2>
+<ul>
+<li>Xray 不要自动升级，停在 v26.3.27 保证 Clash Meta 能连；Hysteria2 可以正常更新。</li>
+<li>两个服务的日志级别保持 warning，排查问题时临时改 info，查完改回来。</li>
+<li>凭据文件都在服务器 <code>/root/</code> 下且权限 600：<code>reality-node.txt</code>、<code>hy2-node.txt</code>、<code>config.yaml</code>。重跑 <code>setup_xray.py</code> 会重新生成 UUID 和密钥，旧客户端配置随之失效，不要随手重跑。</li>
+<li>测速没数字不等于节点挂了，先看 Clash 日志和实际打开网页。延迟数字只在同一测试口径下可比。</li>
+<li>连不上先切换手机网络复测，运营商线路临时问题很常见，不要一上来就改服务器配置。</li>
+<li>临时下载服务用完就清理，不要把带凭据的配置长期挂在 HTTP 上。</li>
+</ul>
+<p>到这里，一台低配 VPS 上就有了 Reality + HY2 双协议节点和国内分流，日常用足够了。</p>
+
+
+  </div>
+
+  <footer class="post-footer">
+    <ul class="post-tags">
+    </ul>
+<nav class="paginav">
+  <a class="next" href="https://wujiangbian.github.io/posts/hugo-papermod-blog-setup/">
+    <span class="title"> »</span>
+    <span>Hugo &#43; PaperMod 博客UI定制记录</span>
+  </a>
+</nav>
+
+  </footer><div class="comments-card">
+<script>
+(function () {
+  var darkTheme = "https://wujiangbian.github.io/giscus-dark.css";
+  var lightTheme = "https://wujiangbian.github.io/giscus-light.css";
+  function currentTheme() {
+    return document.documentElement.dataset.theme === "dark" ? darkTheme : lightTheme;
+  }
+  var s = document.createElement("script");
+  s.src = "https://giscus.app/client.js";
+  s.setAttribute("data-repo", "wujiangbian/wujiangbian.github.io");
+  s.setAttribute("data-repo-id", "R_kgDOV2zOGg");
+  s.setAttribute("data-category", "Announcements");
+  s.setAttribute("data-category-id", "DIC_kwDOV2zOGs4DLrJK");
+  s.setAttribute("data-mapping", "pathname");
+  s.setAttribute("data-strict", "0");
+  s.setAttribute("data-reactions-enabled", "1");
+  s.setAttribute("data-emit-metadata", "0");
+  s.setAttribute("data-input-position", "bottom");
+  s.setAttribute("data-theme", currentTheme());
+  s.setAttribute("data-lang", "zh-CN");
+  s.setAttribute("crossorigin", "anonymous");
+  s.async = true;
+  document.currentScript.parentNode.appendChild(s);
+  new MutationObserver(function () {
+    var iframe = document.querySelector("iframe.giscus-frame");
+    if (iframe) {
+      iframe.contentWindow.postMessage(
+        { giscus: { setConfig: { theme: currentTheme() } } },
+        "https://giscus.app"
+      );
+    }
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+})();
+</script>
+</div>
+
+</article>
+    </main>
+    
+<footer class="footer">
+        <span>© 2026 wujiangbian</span> · 
+
+    
+    
+</footer><script>
+(function () {
+  var els = document.querySelectorAll(".reveal");
+  if (!("IntersectionObserver" in window)) {
+    els.forEach(function (e) { e.classList.add("visible"); });
+    return;
+  }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) {
+      if (en.isIntersecting) { en.target.classList.add("visible"); io.unobserve(en.target); }
+    });
+  }, { threshold: 0.1 });
+  els.forEach(function (e) { io.observe(e); });
+})();
+</script>
+<div class="float-nav">
+  <button type="button" id="to-top" aria-label="回到顶部" title="回到顶部">↑</button>
+  <button type="button" id="to-bottom" aria-label="回到底部" title="回到底部">↓</button>
+</div>
+<script>
+document.getElementById("to-top").addEventListener("click", function () {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+document.getElementById("to-bottom").addEventListener("click", function () {
+  window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+});
+</script>
+<script>
+window.addEventListener("scroll", function () {
+  var h = document.querySelector(".header");
+  if (h) { h.classList.toggle("scrolled", window.scrollY > 8); }
+}, { passive: true });
+</script>
+<div class="lightbox" id="lightbox" role="dialog" aria-label="图片预览">
+  <button class="lb-close" id="lb-close" aria-label="关闭">✕</button>
+  <img id="lb-img" alt="">
+  <div class="lb-caption" id="lb-caption"></div>
+</div>
+<script>
+(function () {
+  var lb = document.getElementById("lightbox");
+  var img = document.getElementById("lb-img");
+  var cap = document.getElementById("lb-caption");
+  function open(src, alt) {
+    img.src = src; img.alt = alt || "";
+    cap.textContent = alt || "";
+    cap.style.display = alt ? "block" : "none";
+    lb.classList.add("open");
+    document.body.style.overflow = "hidden";
+  }
+  function close() {
+    lb.classList.remove("open");
+    img.src = "";
+    document.body.style.overflow = "";
+  }
+  document.querySelectorAll(".post-content img").forEach(function (el) {
+    el.addEventListener("click", function () { open(el.currentSrc || el.src, el.alt); });
+  });
+  lb.addEventListener("click", close);
+  document.getElementById("lb-close").addEventListener("click", close);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { close(); } });
+})();
+</script>
+
+
+<script>
+    let menu = document.getElementById('menu');
+    if (menu) {
+        
+        const scrollPosition = localStorage.getItem("menu-scroll-position");
+        if (scrollPosition) {
+            menu.scrollLeft = parseInt(scrollPosition, 10);
+        }
+        
+        
+        let menuScrollTimeout;
+        menu.addEventListener("scroll", function () {
+            clearTimeout(menuScrollTimeout);
+            menuScrollTimeout = setTimeout(function () {
+                localStorage.setItem("menu-scroll-position", menu.scrollLeft);
+            }, 150);
+        }, { passive: true });
+    }
+
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener("click", function (e) {
+            e.preventDefault();
+            var id = this.getAttribute("href").substr(1);
+            const target = document.querySelector(`[id='${decodeURIComponent(id)}']`);
+            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                target.scrollIntoView({
+                    behavior: "smooth"
+                });
+            } else {
+                target.scrollIntoView();
+            }
+            
+            
+            if (target.tabIndex < 0 && !target.hasAttribute("tabindex")) {
+                target.setAttribute("tabindex", "-1");
+            }
+            target.focus({ preventScroll: true });
+            if (id === "top") {
+                history.replaceState(null, null, " ");
+            } else {
+                history.pushState(null, null, `#${id}`);
+            }
+        });
+    });
+
+</script>
+<script>
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+        const html = document.querySelector("html");
+        if (html.dataset.theme === "dark") {
+            html.dataset.theme = 'light';
+            localStorage.setItem("pref-theme", 'light');
+        } else {
+            html.dataset.theme = 'dark';
+            localStorage.setItem("pref-theme", 'dark');
+        }
+    })
+
+</script>
+<script>
+    document.querySelectorAll('pre > code').forEach((codeblock) => {
+        const container = codeblock.parentNode.parentNode;
+
+        const copybutton = document.createElement('button');
+        copybutton.classList.add('copy-code');
+        copybutton.innerHTML = 'copy';
+
+        function copyingDone() {
+            copybutton.innerHTML = 'copied!';
+            setTimeout(() => {
+                copybutton.innerHTML = 'copy';
+            }, 2000);
+        }
+
+        copybutton.addEventListener('click', (cb) => {
+            if ('clipboard' in navigator) {
+                navigator.clipboard.writeText(codeblock.textContent);
+                copyingDone();
+                return;
+            }
+
+            const range = document.createRange();
+            range.selectNodeContents(codeblock);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            try {
+                document.execCommand('copy');
+                copyingDone();
+            } catch (e) { };
+            selection.removeRange(range);
+        });
+
+        if (container.classList.contains("highlight")) {
+            container.appendChild(copybutton);
+        } else if (container.parentNode.firstChild == container) {
+            
+        } else if (codeblock.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName == "TABLE") {
+            
+            codeblock.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(copybutton);
+        } else {
+            
+            codeblock.parentNode.appendChild(copybutton);
+        }
+    });
+</script>
+</body>
+
+</html>
